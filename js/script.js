@@ -31,7 +31,7 @@ function layout() {
   $("#site-header").innerHTML = `<div class="topbar">Free delivery on orders over ${money(SITE.freeShippingOver)} · Cash on delivery available</div>
   <header class="header"><div class="wrap"><a class="logo" href="index.html" aria-label="${SITE.name} home">Hooreza <span>Beauty</span></a>
   <nav class="nav" id="nav" aria-label="Main">${links.map(([h, t]) => `<a href="${h}" class="${h === page ? "active" : ""}">${t}</a>`).join("")}</nav>
-  <div class="actions"><a class="cart-link" href="cart.html">Cart <b class="cart-count">0</b></a><button class="burger" id="burger" aria-label="Open menu" aria-expanded="false">☰</button></div></div></header>`;
+  <div class="actions"><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle color theme">🌙</button><a class="cart-link" href="cart.html">Cart <b class="cart-count">0</b></a><button class="burger" id="burger" aria-label="Open menu" aria-expanded="false">☰</button></div></div></header>`;
   $("#site-footer").innerHTML = `<footer class="footer"><div class="wrap"><div class="cols4">
   <div><a class="logo" href="index.html">Hooreza Beauty</a><p>Gentle, effective beauty care made with love. Honest products for everyday confidence.</p></div>
   <div><h4>Shop</h4><a href="shop.html">All products</a><a href="product.html?id=${PRODUCTS[0].id}">Hooreza Oil</a><a href="cart.html">Your cart</a></div>
@@ -42,6 +42,12 @@ function layout() {
   const b = $("#burger"), n = $("#nav");
   b.onclick = () => { const o = n.classList.toggle("open"); b.setAttribute("aria-expanded", o); };
   updateCount();
+  const themeBtn = $('#theme-toggle');
+  const savedTheme = localStorage.getItem('hb_theme');
+  if (savedTheme === 'dark') document.body.classList.add('dark');
+  const syncTheme = () => { themeBtn.textContent = document.body.classList.contains('dark') ? '☀️' : '🌙'; themeBtn.setAttribute('aria-label', document.body.classList.contains('dark') ? 'Switch to light theme' : 'Switch to dark theme'); };
+  syncTheme();
+  themeBtn.addEventListener('click', () => { document.body.classList.toggle('dark'); localStorage.setItem('hb_theme', document.body.classList.contains('dark') ? 'dark' : 'light'); syncTheme(); });
 }
 
 /* ---------- Product card ---------- */
@@ -140,4 +146,14 @@ document.addEventListener("click", e => { const id = e.target.dataset?.add; if (
 document.addEventListener("DOMContentLoaded", () => {
   layout();
   ({ home, shop, product, cart: cartPage, contact }[document.body.dataset.page] || (() => {}))();
+  feedbackInit();
 });
+
+/* Local feedback/rating prototype: device-local storage; not a shared public database */
+function feedbackInit(){
+ const form=$('#feedback-form'), list=$('#feedback-list'), rating=$('#site-rating'); if(!form||!list||!rating)return;
+ const load=()=>{try{return JSON.parse(localStorage.getItem('hb_feedback')||'[]')}catch{return[]}};
+ const render=()=>{const items=load();rating.textContent=items.length?`${(items.reduce((n,x)=>n+x.rating,0)/items.length).toFixed(1)} / 5 · ${items.length} local rating(s)`:'No ratings yet';list.innerHTML=items.slice().reverse().map(x=>`<div class="feedback-item"><span class="stars">${'★'.repeat(x.rating)}${'☆'.repeat(5-x.rating)}</span><p>${escapeFeedback(x.comment)}</p><small>${new Date(x.date).toLocaleDateString()}</small></div>`).join('')||'<p class="feedback-note">No feedback submitted on this device yet.</p>';};
+ form.addEventListener('submit',e=>{e.preventDefault();const d=new FormData(form),items=load();items.push({rating:Number(d.get('rating')),comment:String(d.get('comment')).trim(),date:new Date().toISOString()});try{localStorage.setItem('hb_feedback',JSON.stringify(items.slice(-50)));form.reset();render();toast('Thank you for your feedback!')}catch{toast('Could not save feedback on this device')}});render();
+}
+function escapeFeedback(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
